@@ -93,8 +93,8 @@ export function AppLayout() {
       <aside className="panel hidden w-60 shrink-0 flex-col border-r lg:flex">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-4">
           <div>
-            <div className="text-base font-bold tracking-tight text-emerald-400">绿茵统帅</div>
-            <div className="text-[11px] text-muted">PitchCommand · 英超</div>
+            <div className="text-base font-bold tracking-tight text-emerald-400">名帅模拟器</div>
+            <div className="text-[11px] text-muted">英超真实执教系统</div>
           </div>
           <button
             onClick={toggleTheme}
@@ -190,7 +190,7 @@ export function AppLayout() {
                 <FolderKanban className="h-5 w-5" />
               </button>
             )}
-            <span className="text-sm font-bold tracking-tight text-emerald-400">绿茵统帅</span>
+            <span className="text-sm font-bold tracking-tight text-emerald-400">名帅模拟器</span>
           </div>
 
           <div className="flex items-center gap-1">

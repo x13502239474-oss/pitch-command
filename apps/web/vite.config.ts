@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: '绿茵统帅 PitchCommand — 真实足球经理',
-        short_name: '绿茵统帅',
+        name: '名帅模拟器 — 真实足球经理',
+        short_name: '名帅模拟器',
         description: '真实职业足球经理 PWA：英超 20 队、深度战术系统与 22 人 2D 实时比赛引擎',
         theme_color: '#0b1120',
         background_color: '#0b1120',

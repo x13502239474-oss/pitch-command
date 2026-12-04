@@ -147,7 +147,7 @@ export function SocialPage() {
       {/* Header Banner */}
       <div className="panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
         <div>
-          <h1 className="text-lg font-bold tracking-tight">绿茵社媒 · 赛后采访中心</h1>
+          <h1 className="text-lg font-bold tracking-tight">名帅模拟器 · 社媒与赛后采访</h1>
           <p className="text-xs text-muted">
             参考 FC26/27 实时社媒动态：球员赛后互动、名记快讯、主教练公开回应与赛后新闻发布会
           </p>

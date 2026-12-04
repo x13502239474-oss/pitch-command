@@ -47,7 +47,7 @@ export function AuthPage() {
             <Shield className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">绿茵统帅 · PitchCommand</h1>
+            <h1 className="text-xl font-bold tracking-tight">名帅模拟器</h1>
             <p className="text-xs text-muted">真实职业足球经理模拟系统 · 英超 20 队</p>
           </div>
         </div>
