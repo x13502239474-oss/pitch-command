@@ -14,6 +14,7 @@ import {
   type TacticConfig,
   type TeamSide,
 } from '@pitch-command/shared';
+import { generatePostMatchSocialAndPress } from '../world-simulation/social-service.js';
 
 export interface ActiveMatchSession {
   matchId: string;
@@ -352,6 +353,7 @@ export class MatchSessionManager {
     try {
       const summary = session.engine.getResultSummary();
       await this.persistMatchResultIdempotent(session.saveId, session.fixtureId, session.matchId, summary);
+      await generatePostMatchSocialAndPress(this.prisma, session.saveId, session.matchId, summary);
       session.settled = true;
       if (session.timer) clearInterval(session.timer);
       this.broadcast(session, { type: 'SETTLED', summary });

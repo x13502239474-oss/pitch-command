@@ -6,6 +6,7 @@ import {
   generatePlayerAttributes,
   type PositionCode,
 } from '@pitch-command/shared';
+import { ensureInitialSocialFeed } from '../world-simulation/social-service.js';
 
 export interface CreateSaveInput {
   userId: string;
@@ -417,6 +418,8 @@ export async function createSaveGameFromRealSnapshot(
       },
     },
   });
+
+  await ensureInitialSocialFeed(prisma, save.id);
 
   return save;
 }

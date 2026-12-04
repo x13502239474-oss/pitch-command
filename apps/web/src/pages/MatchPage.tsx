@@ -408,12 +408,20 @@ export function MatchPage() {
               </button>
             </>
           ) : (
-            <button
-              onClick={() => navigate(`/save/${saveId}/portal`)}
-              className="min-h-[44px] rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white"
-            >
-              比赛已结算 · 返回主页
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => navigate(`/save/${saveId}/social`)}
+                className="min-h-[44px] rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950"
+              >
+                出席赛后采访 & 社媒
+              </button>
+              <button
+                onClick={() => navigate(`/save/${saveId}/portal`)}
+                className="min-h-[44px] rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white"
+              >
+                返回主页
+              </button>
+            </div>
           )}
         </div>
 

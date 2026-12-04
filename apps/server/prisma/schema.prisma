@@ -287,6 +287,8 @@ model SaveGame {
   trainingPlans GameTrainingPlan[]
   scouting     GameScoutingAssignment[]
   transfers    GameTransferOffer[]
+  socialPosts  SocialPost[]
+  pressConferences PressConference[]
 
   @@index([userId, updatedAt])
 }
@@ -832,4 +834,62 @@ model PlayerCareerHistory {
   goals        Int        @default(0)
   assists      Int        @default(0)
   avgRating    Float      @default(6.8)
+}
+
+// ============================================================================
+// 5. FC26/27-STYLE SOCIAL MEDIA & POST-MATCH PRESS CONFERENCES
+// ============================================================================
+
+model SocialPost {
+  id             String   @id @default(cuid())
+  saveId         String
+  save           SaveGame @relation(fields: [saveId], references: [id], onDelete: Cascade)
+  gameDate       DateTime
+  authorType     String   // "PLAYER" | "CLUB" | "JOURNALIST" | "FAN" | "MANAGER"
+  authorName     String
+  authorHandle   String
+  authorAvatar   Json?    // { tla?, primaryColor?, secondaryColor?, shirtNumber?, verified?: boolean }
+  authorPlayerId String?
+  category       String   // "MATCH_REACTION" | "PRESS_QUOTE" | "TRANSFER" | "RUMOR" | "TRAINING"
+  content        String
+  mediaCardJson  Json?    // structured scoreline / MOTM / transfer card
+  likesCount     Int      @default(0)
+  repostsCount   Int      @default(0)
+  userLiked      Boolean  @default(false)
+  managerReply   String?
+  createdAt      DateTime @default(now())
+
+  comments SocialComment[]
+
+  @@index([saveId, createdAt])
+}
+
+model SocialComment {
+  id             String     @id @default(cuid())
+  postId         String
+  post           SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorType     String     // "PLAYER" | "FAN" | "JOURNALIST" | "MANAGER"
+  authorName     String
+  authorHandle   String
+  authorPlayerId String?
+  content        String
+  likesCount     Int        @default(0)
+  createdAt      DateTime   @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model PressConference {
+  id            String   @id @default(cuid())
+  saveId        String
+  save          SaveGame @relation(fields: [saveId], references: [id], onDelete: Cascade)
+  matchId       String   @unique
+  gameDate      DateTime
+  status        String   @default("PENDING") // "PENDING" | "COMPLETED"
+  matchSummary  String
+  questionsJson Json
+  answersJson   Json?
+  createdAt     DateTime @default(now())
+
+  @@index([saveId, status])
 }

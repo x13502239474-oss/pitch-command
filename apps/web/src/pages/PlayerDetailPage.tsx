@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ShieldCheck, Activity, FileText, ArrowUpCircle } from 'lucide-react';
 import { apiFetch } from '../services/api';
+import { caToOvr, PlayerKitAvatar } from '../components/visuals/PlayerAvatar';
 
 interface PlayerDetailResp {
   player: {
@@ -133,15 +134,22 @@ export function PlayerDetailPage() {
         <span>返回上一页</span>
       </button>
 
-      {/* Player Header */}
-      <div className="panel flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3.5">
-          <div
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white"
-            style={{ backgroundColor: p.gameClub?.primaryColor || '#10b981' }}
-          >
-            #{p.shirtNumber ?? '-'}
-          </div>
+      {/* Player Broadcast Card Header */}
+      <div
+        className="panel flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center"
+        style={{
+          background: `linear-gradient(125deg, ${p.gameClub?.primaryColor || '#10b981'}35 0%, rgba(13,20,34,0.96) 55%)`,
+        }}
+      >
+        <div className="flex items-center gap-4">
+          <PlayerKitAvatar
+            name={p.nameZh || p.name}
+            shirtNumber={p.shirtNumber}
+            primaryPos={p.primaryPos}
+            primaryColor={p.gameClub?.primaryColor || '#10b981'}
+            ovr={caToOvr(p.currentAbility)}
+            size="lg"
+          />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-bold">{p.nameZh || p.name}</h1>

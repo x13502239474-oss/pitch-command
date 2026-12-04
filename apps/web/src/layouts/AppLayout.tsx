@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   Play,
   WifiOff,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { useAppStore } from '../stores/appStore';
 import { apiFetch } from '../services/api';
@@ -29,6 +30,7 @@ const PRIMARY_NAV = [
 ];
 
 const SECONDARY_NAV = [
+  { to: 'social', label: '社媒与采访', icon: MessageSquareHeart },
   { to: 'fixtures', label: '赛程中心', icon: Calendar },
   { to: 'standings', label: '英超积分榜', icon: Trophy },
 ];
@@ -191,7 +193,14 @@ export function AppLayout() {
             <span className="text-sm font-bold tracking-tight text-emerald-400">绿茵统帅</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => navigate(`${base}/social`)}
+              className="touch-target flex items-center justify-center rounded-lg text-amber-400"
+              aria-label="社媒与采访"
+            >
+              <MessageSquareHeart className="h-4 w-4" />
+            </button>
             <button
               onClick={() => navigate(`${base}/standings`)}
               className="touch-target flex items-center justify-center rounded-lg text-muted"

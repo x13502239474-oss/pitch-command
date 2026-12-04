@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronRight } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { useAppStore } from '../stores/appStore';
+import { caToOvr, PlayerKitAvatar } from '../components/visuals/PlayerAvatar';
 
 interface SquadPlayerItem {
   id: string;
@@ -170,10 +171,13 @@ export function SquadPage() {
                 className="panel flex min-h-[68px] w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left active:bg-[var(--bg-elevated)]"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg bg-[var(--bg-elevated)]">
-                    <span className="text-[11px] font-bold text-emerald-400">{p.primaryPos}</span>
-                    <span className="text-[10px] text-muted">#{p.shirtNumber ?? '-'}</span>
-                  </div>
+                  <PlayerKitAvatar
+                    name={p.nameZh || p.name}
+                    shirtNumber={p.shirtNumber}
+                    primaryPos={p.primaryPos}
+                    ovr={caToOvr(p.currentAbility)}
+                    size="md"
+                  />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{p.nameZh || p.name}</div>
                     <div className="text-[11px] text-muted">

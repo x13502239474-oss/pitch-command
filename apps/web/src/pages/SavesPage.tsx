@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, Play, LogOut, Database } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { useAppStore } from '../stores/appStore';
+import { ClubCrest } from '../components/visuals/ClubCrest';
 
 interface RealClubItem {
   id: string;
@@ -158,12 +159,12 @@ export function SavesPage() {
                         : 'border-[var(--border-subtle)] bg-[var(--bg-app)] hover:border-slate-500'
                     }`}
                   >
-                    <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
-                      style={{ backgroundColor: club.primaryColor, color: club.secondaryColor }}
-                    >
-                      {club.tla}
-                    </div>
+                    <ClubCrest
+                      tla={club.tla}
+                      primaryColor={club.primaryColor}
+                      secondaryColor={club.secondaryColor}
+                      size={44}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold">{club.nameZh}</div>
                       <div className="truncate text-[11px] text-muted">
@@ -220,12 +221,11 @@ export function SavesPage() {
                 className="panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
-                    style={{ backgroundColor: club?.primaryColor || '#10b981' }}
-                  >
-                    {club?.tla || 'EPL'}
-                  </div>
+                  <ClubCrest
+                    tla={club?.tla || 'EPL'}
+                    primaryColor={club?.primaryColor || '#10b981'}
+                    size={50}
+                  />
                   <div>
                     <div className="text-base font-bold">{s.name}</div>
                     <div className="text-xs text-muted">

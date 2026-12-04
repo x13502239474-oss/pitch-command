@@ -1,7 +1,8 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, Trophy, Mail, AlertTriangle, Play, Swords } from 'lucide-react';
+import { Calendar, Trophy, Mail, AlertTriangle, Play, Swords, MessageSquareHeart } from 'lucide-react';
 import { apiFetch } from '../services/api';
+import { ClubCrest } from '../components/visuals/ClubCrest';
 
 interface PortalResponse {
   save: {
@@ -94,23 +95,28 @@ export function PortalPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      {/* Club Banner */}
-      <div className="panel flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3.5">
-          <div
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-lg font-bold shadow"
-            style={{ backgroundColor: data.club.primaryColor, color: data.club.secondaryColor }}
-          >
-            {data.club.tla}
-          </div>
+      {/* Club Broadcast Hero Banner */}
+      <div
+        className="panel flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
+        style={{
+          background: `linear-gradient(125deg, ${data.club.primaryColor}30 0%, rgba(13,20,34,0.96) 52%, rgba(13,20,34,0.98) 100%)`,
+        }}
+      >
+        <div className="flex items-center gap-4">
+          <ClubCrest
+            tla={data.club.tla}
+            primaryColor={data.club.primaryColor}
+            secondaryColor={data.club.secondaryColor}
+            size={60}
+          />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold">{data.club.nameZh}</h1>
-              <span className="rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-emerald-400">
+              <h1 className="text-xl font-black tracking-tight">{data.club.nameZh}</h1>
+              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-500/30">
                 英超第 {data.userRank} 名
               </span>
             </div>
-            <div className="mt-0.5 text-xs text-muted">
+            <div className="mt-1 text-xs text-muted">
               {data.save.seasonLabel} · 第 {data.save.currentMatchday} 轮 ·{' '}
               {new Date(data.save.currentDate).toLocaleDateString('zh-CN')} · 主帅：{data.manager?.name}
             </div>
@@ -154,25 +160,25 @@ export function PortalPage() {
             </div>
 
             {data.nextFixture ? (
-              <div className="panel-elevated flex items-center justify-between rounded-xl px-4 py-5">
-                <div className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-3">
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-lg text-xs font-bold text-white"
-                    style={{ backgroundColor: data.nextFixture.homeClub.primaryColor }}
-                  >
-                    {data.nextFixture.homeClub.tla}
-                  </div>
+              <div className="panel-elevated flex items-center justify-between rounded-xl px-5 py-5">
+                <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:gap-3">
+                  <ClubCrest
+                    tla={data.nextFixture.homeClub.tla}
+                    primaryColor={data.nextFixture.homeClub.primaryColor}
+                    size={48}
+                  />
                   <span className="text-sm font-bold">{data.nextFixture.homeClub.nameZh}</span>
                 </div>
-                <div className="text-xs font-bold text-muted">VS</div>
-                <div className="flex flex-col-reverse items-center gap-1.5 text-center sm:flex-row sm:gap-3">
+                <div className="rounded-lg bg-slate-950/70 px-3 py-1 font-mono text-xs font-black tracking-widest text-emerald-400">
+                  VS
+                </div>
+                <div className="flex flex-col-reverse items-center gap-2 text-center sm:flex-row sm:gap-3">
                   <span className="text-sm font-bold">{data.nextFixture.awayClub.nameZh}</span>
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-lg text-xs font-bold text-white"
-                    style={{ backgroundColor: data.nextFixture.awayClub.primaryColor }}
-                  >
-                    {data.nextFixture.awayClub.tla}
-                  </div>
+                  <ClubCrest
+                    tla={data.nextFixture.awayClub.tla}
+                    primaryColor={data.nextFixture.awayClub.primaryColor}
+                    size={48}
+                  />
                 </div>
               </div>
             ) : (
@@ -196,6 +202,13 @@ export function PortalPage() {
             >
               <Swords className="h-4 w-4" />
               <span>赛前战术</span>
+            </button>
+            <button
+              onClick={() => navigate(`/save/${saveId}/social`)}
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 text-sm font-semibold text-amber-300 hover:bg-amber-500/20"
+            >
+              <MessageSquareHeart className="h-4 w-4" />
+              <span>绿茵社媒 & 采访</span>
             </button>
           </div>
         </div>

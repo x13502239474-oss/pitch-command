@@ -20,6 +20,10 @@ import {
   generateAssistantBriefing,
   runAiClubMarketTick,
 } from '../ai-clubs/ai-club-service.js';
+import {
+  ensureInitialSocialFeed,
+  submitPressConferenceAnswers,
+} from '../world-simulation/social-service.js';
 
 export async function registerApiRoutes(app: FastifyInstance, matchManager: MatchSessionManager) {
   // Health & Data Provider Status
@@ -713,5 +717,116 @@ export async function registerApiRoutes(app: FastifyInstance, matchManager: Matc
     const { label } = z.object({ label: z.string().optional() }).parse(req.body ?? {});
     const snapshot = await createSaveSnapshot(prisma, saveId, label);
     return { snapshot };
+  });
+
+  // ============================================================================
+  // FC26/27-STYLE SOCIAL MEDIA FEED & POST-MATCH PRESS CONFERENCES
+  // ============================================================================
+
+  app.get('/api/saves/:saveId/social', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+
+    await ensureInitialSocialFeed(prisma, saveId);
+
+    const [posts, pressConferences] = await Promise.all([
+      prisma.socialPost.findMany({
+        where: { saveId },
+        include: { comments: { orderBy: { createdAt: 'asc' } } },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+      }),
+      prisma.pressConference.findMany({
+        where: { saveId },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+    ]);
+
+    return { posts, pressConferences };
+  });
+
+  app.post('/api/saves/:saveId/social/:postId/like', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, postId } = req.params as { saveId: string; postId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+
+    const post = await prisma.socialPost.findFirst({ where: { id: postId, saveId } });
+    if (!post) return reply.status(404).send({ error: '动态不存在。' });
+
+    const nextLiked = !post.userLiked;
+    const updated = await prisma.socialPost.update({
+      where: { id: postId },
+      data: {
+        userLiked: nextLiked,
+        likesCount: { increment: nextLiked ? 1 : -1 },
+      },
+    });
+
+    if (nextLiked && post.authorPlayerId) {
+      await prisma.gamePlayerCondition.updateMany({
+        where: { gamePlayerId: post.authorPlayerId },
+        data: { morale: { increment: 2 } },
+      });
+    }
+
+    return { post: updated };
+  });
+
+  app.post('/api/saves/:saveId/social/:postId/reply', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, postId } = req.params as { saveId: string; postId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { managers: true },
+    });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+
+    const { content } = z.object({ content: z.string().min(1).max(200) }).parse(req.body);
+    const post = await prisma.socialPost.findFirst({ where: { id: postId, saveId } });
+    if (!post) return reply.status(404).send({ error: '动态不存在。' });
+
+    const managerName = save.managers[0]?.name ?? '主教练';
+    const comment = await prisma.socialComment.create({
+      data: {
+        postId,
+        authorType: 'MANAGER',
+        authorName: `${managerName} (主教练)`,
+        authorHandle: '@HeadCoach',
+        content,
+        likesCount: 420,
+      },
+    });
+
+    await prisma.socialPost.update({
+      where: { id: postId },
+      data: { managerReply: content },
+    });
+
+    if (post.authorPlayerId) {
+      await prisma.gamePlayerCondition.updateMany({
+        where: { gamePlayerId: post.authorPlayerId },
+        data: { morale: { increment: 3 } },
+      });
+    }
+
+    return { comment };
+  });
+
+  app.post('/api/saves/:saveId/press/:pressId/answer', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, pressId } = req.params as { saveId: string; pressId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+
+    const { answers } = z.object({ answers: z.record(z.string(), z.string()) }).parse(req.body);
+    try {
+      return await submitPressConferenceAnswers(prisma, saveId, pressId, answers);
+    } catch (err) {
+      return reply.status(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 }

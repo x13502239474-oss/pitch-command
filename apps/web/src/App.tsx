@@ -14,6 +14,7 @@ import { ClubPage } from './pages/ClubPage';
 import { StandingsPage } from './pages/StandingsPage';
 import { FixturesPage } from './pages/FixturesPage';
 import { MatchPage } from './pages/MatchPage';
+import { SocialPage } from './pages/SocialPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -77,6 +78,7 @@ export function App() {
             <Route path="club" element={<ClubPage />} />
             <Route path="standings" element={<StandingsPage />} />
             <Route path="fixtures" element={<FixturesPage />} />
+            <Route path="social" element={<SocialPage />} />
           </Route>
 
           <Route
