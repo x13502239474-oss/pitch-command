@@ -1,12 +1,15 @@
-FROM node:22-alpine AS builder
+FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json tsconfig.base.json ./
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+
+COPY package.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 
-RUN npm ci
+# Install fresh for Linux x64 glibc so optional native binaries (Rollup, Tailwind Oxide, esbuild, Prisma) resolve cleanly
+RUN npm install --no-audit --no-fund
 
 COPY packages ./packages
 COPY apps ./apps
@@ -14,13 +17,15 @@ COPY apps ./apps
 RUN cd apps/server && npx prisma generate
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 ENV HOST=0.0.0.0
 
-COPY --from=builder /app/package.json /app/package-lock.json ./
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/shared/package.json ./packages/shared/
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist

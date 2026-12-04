@@ -9,6 +9,7 @@ import websocket from '@fastify/websocket';
 import { prisma } from './database/prisma.js';
 import { registerApiRoutes } from './api/routes.js';
 import { MatchSessionManager } from './match-engine/session-manager.js';
+import { syncPremierLeagueRealData } from './data-providers/sync-service.js';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -72,9 +73,18 @@ if (isMain) {
   const port = Number(process.env.PORT || 4000);
   const host = process.env.HOST || '0.0.0.0';
   buildServer()
-    .then((app) => app.listen({ port, host }))
-    .then(() => {
+    .then(async (app) => {
+      await app.listen({ port, host });
       console.log(`[PitchCommand Server] Running at http://${host}:${port}`);
+      // Auto-sync EPL 20 clubs on fresh production database if empty
+      const clubCount = await prisma.realClub.count().catch(() => 0);
+      if (clubCount === 0) {
+        const provider = process.env.FOOTBALL_DATA_ORG_KEY ? 'football-data' : 'local-snapshot';
+        console.log(`[PitchCommand Server] Empty real data layer detected; auto-syncing (${provider})...`);
+        syncPremierLeagueRealData(prisma, provider)
+          .then((r) => console.log('[PitchCommand Server] Auto-sync complete:', r))
+          .catch((err) => console.error('[PitchCommand Server] Auto-sync failed:', err));
+      }
     })
     .catch((err) => {
       console.error(err);
