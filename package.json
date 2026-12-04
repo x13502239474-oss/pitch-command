@@ -1,0 +1,23 @@
+{
+  "name": "pitch-command",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,green \"npm run dev -w @pitch-command/server\" \"npm run dev -w @pitch-command/web\"",
+    "build": "npm run build -w @pitch-command/shared && npm run build -w @pitch-command/server && npm run build -w @pitch-command/web",
+    "test": "npm run test -w @pitch-command/shared && npm run test -w @pitch-command/server",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate -w @pitch-command/server",
+    "db:generate": "npm run db:generate -w @pitch-command/server",
+    "db:sync": "npm run db:sync -w @pitch-command/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}

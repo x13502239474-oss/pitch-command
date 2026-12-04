@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pitch-command-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pitch_command
+      POSTGRES_PASSWORD: pitch_command_dev
+      POSTGRES_DB: pitch_command
+    ports:
+      - "5432:5432"
+    volumes:
+      - pitch_command_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pitch_command -d pitch_command"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pitch_command_pgdata:
