@@ -1,4 +1,5 @@
 import type { PositionCode } from '@pitch-command/shared';
+import { EPL_20_CLUBS } from './epl-snapshot-data.js';
 import type {
   DataProviderAdapter,
   ProviderClubDTO,
@@ -6,6 +7,8 @@ import type {
   ProviderFixtureDTO,
   ProviderPlayerDTO,
 } from './types.js';
+
+const EPL_CLUB_META_BY_TLA = new Map(EPL_20_CLUBS.map((c) => [c.tla.toUpperCase(), c]));
 
 function mapFootballDataPosition(pos: string | null | undefined): PositionCode {
   const v = (pos ?? '').toLowerCase();
@@ -99,20 +102,22 @@ export class FootballDataProvider implements DataProviderAdapter {
     const players: ProviderPlayerDTO[] = [];
 
     for (const t of teamsRes.teams) {
+      const tla = (t.tla || t.name.slice(0, 3)).toUpperCase();
+      const meta = EPL_CLUB_META_BY_TLA.get(tla);
       clubs.push({
         externalId: String(t.id),
         name: t.name,
-        nameZh: t.shortName || t.name,
+        nameZh: meta?.nameZh ?? t.shortName ?? t.name,
         shortName: t.shortName || t.name,
-        tla: t.tla || t.name.slice(0, 3).toUpperCase(),
+        tla,
         country: 'England',
-        stadiumName: t.venue ?? `${t.shortName} Stadium`,
-        stadiumCapacity: 42000,
-        foundedYear: t.founded ?? undefined,
-        primaryColor: '#1d4ed8',
-        secondaryColor: '#ffffff',
-        reputation: 75,
-        budgetTier: 'mid-table',
+        stadiumName: t.venue ?? meta?.stadiumName ?? `${t.shortName} Stadium`,
+        stadiumCapacity: meta?.stadiumCapacity ?? 42000,
+        foundedYear: t.founded ?? meta?.foundedYear,
+        primaryColor: meta?.primaryColor ?? '#1d4ed8',
+        secondaryColor: meta?.secondaryColor ?? '#ffffff',
+        reputation: meta?.reputation ?? 75,
+        budgetTier: meta?.budgetTier ?? 'mid-table',
       });
 
       t.squad.forEach((p, idx) => {

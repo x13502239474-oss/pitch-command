@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ShieldCheck, Activity, FileText } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ShieldCheck, Activity, FileText, ArrowUpCircle } from 'lucide-react';
 import { apiFetch } from '../services/api';
 
 interface PlayerDetailResp {
@@ -66,11 +66,36 @@ function attrClass(val: number) {
 export function PlayerDetailPage() {
   const { saveId, playerId } = useParams<{ saveId: string; playerId: string }>();
   const navigate = useNavigate();
+  const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ['player', saveId, playerId],
     queryFn: () => apiFetch<PlayerDetailResp>(`/api/saves/${saveId}/players/${playerId}`),
     enabled: Boolean(saveId && playerId),
+  });
+
+  const renewMut = useMutation({
+    mutationFn: (wage: number) =>
+      apiFetch(`/api/saves/${saveId}/players/${playerId}/renew`, {
+        method: 'POST',
+        body: JSON.stringify({ newWageWeeklyEur: wage, years: 4, squadRole: 'REGULAR_STARTER' }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['player', saveId, playerId] });
+      alert('续约完成，新版本合同已生效！');
+    },
+  });
+
+  const unitMut = useMutation({
+    mutationFn: (squadUnit: 'FIRST_TEAM' | 'U21' | 'U18') =>
+      apiFetch(`/api/saves/${saveId}/players/${playerId}/unit`, {
+        method: 'POST',
+        body: JSON.stringify({ squadUnit }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['player', saveId, playerId] });
+      qc.invalidateQueries({ queryKey: ['squad', saveId] });
+    },
   });
 
   if (isLoading || !data) {
@@ -181,10 +206,28 @@ export function PlayerDetailPage() {
             <span>合同信息</span>
           </div>
           {activeContract ? (
-            <div className="space-y-1 text-xs">
-              <div>周薪：€{activeContract.wageWeeklyEur.toLocaleString()}</div>
-              <div>队内定位：{activeContract.squadRole}</div>
+            <div className="space-y-2 text-xs">
+              <div>周薪：€{activeContract.wageWeeklyEur.toLocaleString()}（合同版本 v{activeContract.version}）</div>
+              <div>队内定位：{activeContract.squadRole} · 所属梯队：{p.squadUnit}</div>
               <div>合同到期：{new Date(activeContract.expiresAt).toLocaleDateString('zh-CN')}</div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  onClick={() => renewMut.mutate(Math.round(activeContract.wageWeeklyEur * 1.15))}
+                  disabled={renewMut.isPending}
+                  className="min-h-[38px] rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white"
+                >
+                  {renewMut.isPending ? '续约中...' : '续约 4 年 (+15% 薪资)'}
+                </button>
+                {p.squadUnit !== 'FIRST_TEAM' && (
+                  <button
+                    onClick={() => unitMut.mutate('FIRST_TEAM')}
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white"
+                  >
+                    <ArrowUpCircle className="h-3.5 w-3.5" />
+                    <span>提拔至一线队</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="text-xs text-muted">暂无合同记录</div>

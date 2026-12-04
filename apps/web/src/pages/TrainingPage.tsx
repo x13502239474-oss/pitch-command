@@ -1,15 +1,53 @@
-import { useState } from 'react';
-import { Dumbbell, ShieldAlert } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Dumbbell, ShieldAlert, Check } from 'lucide-react';
+import { apiFetch } from '../services/api';
+
+interface TrainingPlanResp {
+  plan: {
+    id: string;
+    intensity: 'LIGHT' | 'NORMAL' | 'HEAVY';
+    focus: 'TACTICAL' | 'PHYSICAL' | 'TECHNICAL' | 'SET_PIECES';
+  };
+}
 
 export function TrainingPage() {
-  const [intensity, setIntensity] = useState<'LIGHT' | 'NORMAL' | 'HEAVY'>('NORMAL');
-  const [focus, setFocus] = useState<'TACTICAL' | 'PHYSICAL' | 'TECHNICAL' | 'SET_PIECES'>('TACTICAL');
+  const { saveId } = useParams<{ saveId: string }>();
+  const qc = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['training', saveId],
+    queryFn: () => apiFetch<TrainingPlanResp>(`/api/saves/${saveId}/training`),
+    enabled: Boolean(saveId),
+  });
+
+  const updateMut = useMutation({
+    mutationFn: (payload: { intensity: TrainingPlanResp['plan']['intensity']; focus: TrainingPlanResp['plan']['focus'] }) =>
+      apiFetch<TrainingPlanResp>(`/api/saves/${saveId}/training`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['training', saveId] }),
+  });
+
+  if (isLoading || !data) {
+    return <div className="py-12 text-center text-sm text-muted">加载训练计划...</div>;
+  }
+
+  const { intensity, focus } = data.plan;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">球队训练与体能负荷</h1>
-        <p className="text-xs text-muted">训练强度与战术熟悉度、疲劳及伤病风险直接挂钩（深度成长与康复系统将在阶段 5 扩展）</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-bold">球队训练与体能负荷</h1>
+          <p className="text-xs text-muted">训练计划已持久化至存档，每个比赛周推进时自动结算球员成长、战术熟悉度、疲劳与伤病风险</p>
+        </div>
+        {updateMut.isSuccess && (
+          <span className="flex items-center gap-1 text-xs text-emerald-400">
+            <Check className="h-3.5 w-3.5" /> 已保存
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -28,7 +66,7 @@ export function TrainingPage() {
             ).map(([k, label]) => (
               <button
                 key={k}
-                onClick={() => setIntensity(k)}
+                onClick={() => updateMut.mutate({ intensity: k, focus })}
                 className={`min-h-[44px] rounded-xl text-xs font-semibold ${
                   intensity === k ? 'bg-emerald-600 text-white' : 'panel-elevated text-muted'
                 }`}
@@ -40,7 +78,7 @@ export function TrainingPage() {
           {intensity === 'HEAVY' && (
             <div className="flex items-start gap-2 rounded-lg bg-amber-500/15 p-2.5 text-xs text-amber-300">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>高强度训练会显著提升肌肉疲劳与比赛伤病风险，建议一周双赛期间切换为标准或恢复。</span>
+              <span>高强度训练会加快年轻球员成长，但会显著提升肌肉疲劳与训练伤病概率。</span>
             </div>
           )}
         </div>
@@ -58,7 +96,7 @@ export function TrainingPage() {
             ).map(([k, label]) => (
               <button
                 key={k}
-                onClick={() => setFocus(k)}
+                onClick={() => updateMut.mutate({ intensity, focus: k })}
                 className={`min-h-[44px] rounded-xl px-2 text-xs font-semibold ${
                   focus === k ? 'bg-sky-600 text-white' : 'panel-elevated text-muted'
                 }`}

@@ -72,6 +72,13 @@ export function PortalPage() {
     enabled: Boolean(saveId),
   });
 
+  const assistant = useQuery({
+    queryKey: ['assistant', saveId],
+    queryFn: () =>
+      apiFetch<{ opponentNote: string; boardNote: string; tips: string[] }>(`/api/saves/${saveId}/assistant`),
+    enabled: Boolean(saveId),
+  });
+
   if (isLoading || !data) {
     return <div className="py-12 text-center text-sm text-muted">正在加载主教练主页...</div>;
   }
@@ -256,6 +263,19 @@ export function PortalPage() {
         </div>
 
         <div className="space-y-4">
+          {assistant.data && (
+            <div className="panel space-y-2 rounded-2xl p-4">
+              <div className="text-sm font-semibold text-emerald-400">助理教练赛前简报</div>
+              <p className="text-xs leading-relaxed text-muted">{assistant.data.opponentNote}</p>
+              <p className="text-xs leading-relaxed text-muted">{assistant.data.boardNote}</p>
+              {assistant.data.tips.map((t, i) => (
+                <div key={i} className="panel-elevated rounded-lg px-2.5 py-1.5 text-[11px]">
+                  • {t}
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="panel rounded-2xl p-4">
             <div className="mb-2 text-sm font-semibold">董事会赛季目标</div>
             <p className="text-xs leading-relaxed text-muted">{data.club.boardObjective}</p>

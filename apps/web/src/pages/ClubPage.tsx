@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Building2, Wallet, Users } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Building2, Wallet, Users, Save } from 'lucide-react';
 import { apiFetch } from '../services/api';
 
 interface ClubResp {
@@ -26,12 +26,32 @@ interface ClubResp {
   };
 }
 
+interface SnapshotItem {
+  id: string;
+  label: string;
+  gameDate: string;
+  createdAt: string;
+}
+
 export function ClubPage() {
   const { saveId } = useParams<{ saveId: string }>();
+  const qc = useQueryClient();
+
   const { data, isLoading } = useQuery({
     queryKey: ['club', saveId],
     queryFn: () => apiFetch<ClubResp>(`/api/saves/${saveId}/club`),
     enabled: Boolean(saveId),
+  });
+
+  const snapshotsQuery = useQuery({
+    queryKey: ['snapshots', saveId],
+    queryFn: () => apiFetch<{ snapshots: SnapshotItem[] }>(`/api/saves/${saveId}/snapshots`),
+    enabled: Boolean(saveId),
+  });
+
+  const snapMut = useMutation({
+    mutationFn: () => apiFetch(`/api/saves/${saveId}/snapshots`, { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['snapshots', saveId] }),
   });
 
   if (isLoading || !data?.club) {
@@ -43,7 +63,7 @@ export function ClubPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-lg font-bold">俱乐部概况与财务</h1>
+      <h1 className="text-lg font-bold">俱乐部概况、财务与存档快照</h1>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="panel space-y-2.5 rounded-2xl p-4 text-xs">
@@ -71,18 +91,47 @@ export function ClubPage() {
         </div>
       </div>
 
-      <div className="panel rounded-2xl p-4">
-        <div className="mb-3 flex items-center gap-2 text-sm font-bold">
-          <Users className="h-4 w-4 text-sky-400" />
-          <span>教练组与职员 ({c.staff.length})</span>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="panel rounded-2xl p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-bold">
+            <Users className="h-4 w-4 text-sky-400" />
+            <span>教练组与职员 ({c.staff.length})</span>
+          </div>
+          <div className="space-y-2 text-xs">
+            {c.staff.map((s) => (
+              <div key={s.id} className="panel-elevated flex items-center justify-between rounded-lg px-3 py-2">
+                <span className="font-semibold">{s.name}</span>
+                <span className="text-muted">{s.role}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="space-y-2 text-xs">
-          {c.staff.map((s) => (
-            <div key={s.id} className="panel-elevated flex items-center justify-between rounded-lg px-3 py-2">
-              <span className="font-semibold">{s.name}</span>
-              <span className="text-muted">{s.role}</span>
+
+        <div className="panel space-y-3 rounded-2xl p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <Save className="h-4 w-4 text-emerald-400" />
+              <span>存档快照备份</span>
             </div>
-          ))}
+            <button
+              onClick={() => snapMut.mutate()}
+              disabled={snapMut.isPending}
+              className="min-h-[36px] rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white"
+            >
+              {snapMut.isPending ? '备份中...' : '立即创建快照'}
+            </button>
+          </div>
+          <div className="space-y-1.5 text-xs">
+            {(snapshotsQuery.data?.snapshots ?? []).map((sn) => (
+              <div key={sn.id} className="panel-elevated flex items-center justify-between rounded-lg px-3 py-2">
+                <span className="font-medium">{sn.label}</span>
+                <span className="text-[11px] text-muted">{new Date(sn.createdAt).toLocaleString('zh-CN')}</span>
+              </div>
+            ))}
+            {(snapshotsQuery.data?.snapshots.length ?? 0) === 0 && (
+              <div className="text-muted">暂无手动快照，点击右上角可随时创建存档检查点。</div>
+            )}
+          </div>
         </div>
       </div>
     </div>

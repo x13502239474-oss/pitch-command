@@ -7,6 +7,19 @@ import { listAvailableProviders, syncPremierLeagueRealData } from '../data-provi
 import { createSaveGameFromRealSnapshot } from '../game-engine/save-factory.js';
 import { getClubTacticsWithEffectiveness, saveClubTactic } from '../game-engine/tactic-service.js';
 import { MatchSessionManager } from '../match-engine/session-manager.js';
+import { getSeasonLeaderboards, rollOverToNextSeason } from '../world-simulation/season-engine.js';
+import { generateScoutReport, renewPlayerContract, submitTransferOffer } from '../transfer-engine/transfer-service.js';
+import {
+  getOrCreateTrainingPlan,
+  runWeeklyTrainingCycle,
+  updatePlayerSquadUnit,
+  updateTrainingPlan,
+} from '../training-engine/training-service.js';
+import {
+  createSaveSnapshot,
+  generateAssistantBriefing,
+  runAiClubMarketTick,
+} from '../ai-clubs/ai-club-service.js';
 
 export async function registerApiRoutes(app: FastifyInstance, matchManager: MatchSessionManager) {
   // Health & Data Provider Status
@@ -266,17 +279,15 @@ export async function registerApiRoutes(app: FastifyInstance, matchManager: Matc
       return { action: 'SEASON_COMPLETE', currentDate: save.currentDate };
     }
 
-    // Jump to matchday kickoff date & recover fitness/fatigue slightly
+    // Jump to matchday kickoff date & execute weekly training/medical + AI market tick
     const targetDate = nextFixture.kickoffAt;
     if (targetDate > save.currentDate) {
       await prisma.saveGame.update({
         where: { id: saveId },
         data: { currentDate: targetDate },
       });
-      await prisma.gamePlayerCondition.updateMany({
-        where: { gamePlayer: { saveId, gameClubId: userClub.id } },
-        data: { fitness: 96, fatigue: 8 },
-      });
+      await runWeeklyTrainingCycle(prisma, saveId, userClub.id, targetDate);
+      await runAiClubMarketTick(prisma, saveId);
     }
 
     return {
@@ -545,5 +556,162 @@ export async function registerApiRoutes(app: FastifyInstance, matchManager: Matc
     socket.on('close', () => {
       unsubscribe();
     });
+  });
+
+  // ============================================================================
+  // STAGE 4-7: LEADERBOARDS, SEASON ROLLOVER, TRANSFERS, TRAINING, AI & SNAPSHOTS
+  // ============================================================================
+
+  app.get('/api/saves/:saveId/leaderboards', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+    return getSeasonLeaderboards(prisma, saveId);
+  });
+
+  app.post('/api/saves/:saveId/season/rollover', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+    try {
+      const result = await rollOverToNextSeason(prisma, saveId);
+      return result;
+    } catch (err) {
+      return reply.status(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/saves/:saveId/transfers/offer', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { clubs: { where: { isUserControlled: true } } },
+    });
+    if (!save || !save.clubs[0]) return reply.status(404).send({ error: '存档不存在。' });
+
+    const schema = z.object({
+      gamePlayerId: z.string().min(1),
+      feeEur: z.number().int().min(0),
+      installmentsEur: z.number().int().min(0).optional(),
+      offeredWageWeeklyEur: z.number().int().min(1000),
+      contractYears: z.number().int().min(1).max(6).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return reply.status(400).send({ error: '无效的转会报价参数。' });
+
+    try {
+      const res = await submitTransferOffer(prisma, {
+        saveId,
+        buyerClubId: save.clubs[0].id,
+        ...parsed.data,
+      });
+      return res;
+    } catch (err) {
+      return reply.status(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/saves/:saveId/scouting/:playerId', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, playerId } = req.params as { saveId: string; playerId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { clubs: { where: { isUserControlled: true } } },
+    });
+    if (!save || !save.clubs[0]) return reply.status(404).send({ error: '存档不存在。' });
+    return generateScoutReport(prisma, saveId, save.clubs[0].id, playerId);
+  });
+
+  app.post('/api/saves/:saveId/players/:playerId/renew', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, playerId } = req.params as { saveId: string; playerId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+
+    const body = z
+      .object({
+        newWageWeeklyEur: z.number().int().min(1000),
+        years: z.number().int().min(1).max(6),
+        squadRole: z.string().default('REGULAR_STARTER'),
+      })
+      .parse(req.body);
+    return renewPlayerContract(prisma, saveId, playerId, body.newWageWeeklyEur, body.years, body.squadRole);
+  });
+
+  app.post('/api/saves/:saveId/players/:playerId/unit', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId, playerId } = req.params as { saveId: string; playerId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+    const { squadUnit } = z.object({ squadUnit: z.enum(['FIRST_TEAM', 'U21', 'U18']) }).parse(req.body);
+    await updatePlayerSquadUnit(prisma, saveId, playerId, squadUnit);
+    return { ok: true, squadUnit };
+  });
+
+  app.get('/api/saves/:saveId/training', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { clubs: { where: { isUserControlled: true } } },
+    });
+    if (!save || !save.clubs[0]) return reply.status(404).send({ error: '存档不存在。' });
+    const plan = await getOrCreateTrainingPlan(prisma, saveId, save.clubs[0].id);
+    return { plan };
+  });
+
+  app.put('/api/saves/:saveId/training', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { clubs: { where: { isUserControlled: true } } },
+    });
+    if (!save || !save.clubs[0]) return reply.status(404).send({ error: '存档不存在。' });
+    const body = z
+      .object({
+        intensity: z.enum(['LIGHT', 'NORMAL', 'HEAVY']),
+        focus: z.enum(['TACTICAL', 'PHYSICAL', 'TECHNICAL', 'SET_PIECES']),
+      })
+      .parse(req.body);
+    const plan = await updateTrainingPlan(prisma, saveId, save.clubs[0].id, body);
+    return { plan };
+  });
+
+  app.get('/api/saves/:saveId/assistant', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({
+      where: { id: saveId, userId: auth.userId },
+      include: { clubs: { where: { isUserControlled: true } } },
+    });
+    if (!save || !save.clubs[0]) return reply.status(404).send({ error: '存档不存在。' });
+    return generateAssistantBriefing(prisma, saveId, save.clubs[0].id);
+  });
+
+  app.get('/api/saves/:saveId/snapshots', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+    const snapshots = await prisma.saveSnapshot.findMany({
+      where: { saveId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    return { snapshots };
+  });
+
+  app.post('/api/saves/:saveId/snapshots', { preHandler: [requireAuth] }, async (req, reply) => {
+    const auth = getAuthUser(req);
+    const { saveId } = req.params as { saveId: string };
+    const save = await prisma.saveGame.findFirst({ where: { id: saveId, userId: auth.userId } });
+    if (!save) return reply.status(404).send({ error: '存档不存在。' });
+    const { label } = z.object({ label: z.string().optional() }).parse(req.body ?? {});
+    const snapshot = await createSaveSnapshot(prisma, saveId, label);
+    return { snapshot };
   });
 }
